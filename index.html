@@ -58,7 +58,7 @@ td select{padding:4px 6px;font-size:12px}
 <h1>Dashboard belanja instansi</h1>
 <p class="sub">Tanggal dibaca otomatis dari kode receipt. Klik nama di grafik untuk menyaring, atau ubah jenis di tabel.</p>
 
-<p class="note" id="sync" role="status" style="margin:0 0 12px">Menampilkan salinan data (22 transaksi, 2 receipt ganda digabung).</p>
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><button class="reset" id="rl" style="align-self:auto">Muat ulang data</button><p class="note" id="sync" role="status" style="margin:0">Menampilkan salinan data (22 transaksi, 2 receipt ganda digabung).</p></div>
 <div class="filters">
   <label>Tahun<select id="fy"></select></label>
   <label>Bulan<select id="fm"></select></label>
@@ -230,7 +230,7 @@ function sheetVals(res){var p=res&&res.payload;if(typeof p==='string'){try{p=JSO
 function applyRows(vals){var rows=[],skip=0;vals.forEach(function(r){if(!r||!r[1])return;var v=parseFloat(String(r[3]==null?'':r[3]).replace(/[^0-9.-]/g,''));if(!isFinite(v)||!parseDate(String(r[1]))){skip++;return}rows.push([String(r[1]).trim(),String(r[2]||'').trim(),v])});if(!rows.length)return -1;var dd=dedupe(rows);MERGED=rows.length-dd.length;D=dd.map(mk);refreshFilters();render();return skip}
 var SHEET_ID='1ED1tLZB54VT3zpW6USm4YvwkhWLP8C_KpC2HixWYsFM';
 (async function(){var mcp=null;try{if(typeof claude!=='undefined')mcp=await claude.use('mcp')}catch(e){}
-var st=$('sync');
+var st=$('sync');$('rl').addEventListener('click',function(){if(!mcp){st.textContent='Muat ulang tidak tersedia: halaman ini tidak tersambung ke Google Sheets.';return}st.textContent='Memuat ulang dari Google Sheets...';mcp.invalidate('Google Sheets','get_values').catch(function(){st.textContent='Gagal memuat ulang. Coba lagi sebentar lagi.'})});
 if(!mcp){st.textContent='Menampilkan salinan data (22 transaksi, 2 receipt ganda digabung). Sambungan langsung ke Google Sheets tidak tersedia di tampilan ini.';return}
 st.textContent='Menyambung ke Google Sheets...';
 mcp.watchTool('Google Sheets','get_values',{spreadsheetId:SHEET_ID,range:"'tarikan S2'!A2:D4000"},function(ev){
