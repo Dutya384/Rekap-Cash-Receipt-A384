@@ -3693,7 +3693,7 @@ if(/\b(DINAS|BPM|BADAN|KANTOR|KECAMATAN|KELURAHAN|DESA|PEMERINTAH|PEMKOT|PEMKAB|
 if(/(^|[\s(])(PT|CV|UD|TOKO|TB|FIRMA)\b/.test(u))return 'Perusahaan/Swasta';
 return 'Pribadi';}
 function mk(x,i){var p=parseDate(x[0])||{y:0,m:0,d:0,k:'0'};return {i:i,r:x[0],n:x[1],v:x[2],c:OV[x[1]]||(x[3]!=null?CATS[x[3]]:classify(x[4]||x[1])),y:p.y,m:p.m,d:p.d,k:p.k};}
-function dedupe(rows){var m={},o=[];rows.forEach(function(x){var k=String(x[0]).trim().toUpperCase(),e=m[k];if(!e){e=m[k]=[x[0],x[1],x[2],x[3],x[1]];e.names=[x[1]];o.push(e)}else{e[2]+=x[2];if(e.names.indexOf(x[1])<0){e.names.push(x[1]);e[1]=e.names.join(' / ')}}});return o}
+function dedupe(rows){return rows.map(function(x){return [x[0],x[1],x[2],x[3],x[1]]})}
 var MERGED=0;
 MERGED=RAW.length-dedupe(RAW).length;
 var D=dedupe(RAW).map(mk);
@@ -3778,7 +3778,7 @@ $("top").addEventListener("click",function(e){var b=e.target.closest("[data-n]")
 $("tb").addEventListener("change",function(e){var i=e.target.dataset.i;if(i!=null){var nm=D[+i].n,cv=e.target.value;OV[nm]=cv;D.forEach(function(r){if(r.n===nm)r.c=cv});render()}});
 document.querySelectorAll("th[data-k]").forEach(function(th){th.addEventListener("click",function(){var k=th.dataset.k;S.dir=S.k===k?-S.dir:(k==="v"?-1:1);S.k=k;render()})});
 render();
-$("sync").textContent="Menampilkan salinan data tersimpan: "+D.length+" transaksi ("+MERGED+" baris receipt ganda digabung). Memuat data terbaru dari Google Sheets...";
+$("sync").textContent="Menampilkan salinan data tersimpan: "+D.length+" transaksi, sama dengan jumlah baris di sheet. Memuat data terbaru dari Google Sheets...";
 var COL={'Sekolah':'#0f766e','Pemerintah':'#2563eb','Perbankan':'#7c3aed','BUMN/Utilitas':'#ca8a04','Organisasi':'#db2777','Pribadi':'#c2410c','Perusahaan/Swasta':'#64748b'},DM='v';
 function donut(R){var by={};R.forEach(function(r){by[r.c]=(by[r.c]||0)+(DM==='v'?r.v:1)});
 var ks=Object.keys(by).sort(function(a,b){return by[b]-by[a]}),T=ks.reduce(function(s,k){return s+by[k]},0);
