@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Dashboard Belanja Instansi</title>
+<meta name="claude:search" content="Dashboard interaktif data belanja per receipt, terhubung langsung ke Google Sheets Rekap Cash Receipt. Tanggal dibaca otomatis dari kode receipt, bisa disaring per tahun, bulan, dan tanggal. Menampilkan pembeli terbanyak, serta pembagian belanja instansi (sekolah, pemerintah, bank, BUMN, organisasi) dan pribadi.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#f3f6f5;--card:#fff;--ink:#12211d;--mut:#5c6b66;--line:#dbe3e0;--ins:#0f766e;--pri:#c2410c;--soft:#e4efec;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1815;--card:#15231f;--ink:#e6efec;--mut:#93a39d;--line:#27382f;--ins:#2dd4bf;--pri:#fb923c;--soft:#1b2d28;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1815;--card:#15231f;--ink:#e6efec;--mut:#93a39d;--line:#27382f;--ins:#2dd4bf;--pri:#fb923c;--soft:#1b2d28;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:clamp(24px,4vw,34px);font-weight:800;margin:0 0 4px;letter-spacing:-.02em}
+h2{font-size:15px;font-weight:800;margin:0 0 12px}
+.sub{color:var(--mut);margin:0 0 20px}
+.filters{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.filters label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:3px;flex:1 1 130px}
+select,input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:100%}
+select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--ins);outline-offset:2px}
+button{font:inherit;cursor:pointer}
+.reset{align-self:flex-end;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi small{color:var(--mut);display:block}
+.kpi b{font-size:22px;font-weight:800;display:block;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:8px;align-items:center;padding:5px 0;font-size:13px;border:0;background:none;color:inherit;width:100%;text-align:left}
+button.row:hover .nm{text-decoration:underline}
+.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{height:10px;background:var(--soft);border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ins);border-radius:5px}
+.bar i.p{background:var(--pri)}
+.v{font-variant-numeric:tabular-nums;color:var(--mut)}
+.split{display:flex;height:34px;border-radius:8px;overflow:hidden;margin-bottom:8px;background:var(--soft)}
+.split div{display:flex;align-items:center;padding:0 10px;color:#fff;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden}
+.legend{display:flex;justify-content:space-between;gap:8px;font-size:13px;flex-wrap:wrap;margin-bottom:14px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.tabwrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{cursor:pointer;color:var(--mut);font-weight:600;white-space:nowrap;user-select:none}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+th.n{text-align:right}
+td select{padding:4px 6px;font-size:12px}
+.empty{color:var(--mut);padding:12px 0}
+.dn{display:flex;flex-wrap:wrap;gap:16px;align-items:center}.dn svg{width:220px;max-width:100%;flex:none}.lgs{flex:1 1 260px}.lg{display:grid;grid-template-columns:auto minmax(80px,1fr) auto;gap:8px;align-items:center;padding:4px 0;font-size:13px}
+.note{color:var(--mut);font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>Dashboard belanja instansi</h1>
+<p class="sub">Tanggal dibaca otomatis dari kode receipt. Klik nama di grafik untuk menyaring, atau ubah jenis di tabel.</p>
+
+<p class="note" id="sync" role="status" style="margin:0 0 12px">Menampilkan salinan data (22 transaksi, 2 receipt ganda digabung).</p>
+<div class="filters">
+  <label>Tahun<select id="fy"></select></label>
+  <label>Bulan<select id="fm"></select></label>
+  <label>Tanggal<select id="fd"></select></label>
+  <label>Jenis<select id="fc"></select></label>
+  <label>Cari nama<input id="fq" type="search" placeholder="mis. PLN"></label>
+  <button class="reset" id="rs">Reset</button>
+</div>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="grid">
+  <section class="card"><h2>Pembeli terbanyak</h2><div id="top"></div></section>
+  <section class="card"><h2>Pribadi vs instansi</h2><div id="split"></div><h2>Per jenis instansi</h2><div id="cats"></div></section>
+</div>
+
+<section class="card" style="margin-bottom:12px"><h2>Diagram sektor <select id="dm" style="width:auto;margin-left:8px;font-size:12px" aria-label="Ukuran diagram"><option value="v">berdasarkan nilai</option><option value="c">berdasarkan jumlah transaksi</option></select></h2><div id="donut"></div></section>
+<section class="card" style="margin-bottom:12px"><h2>Belanja per bulan</h2><div id="mon" style="max-height:360px;overflow:auto"></div></section>
+
+<section class="card"><h2>Rincian transaksi <span class="v" id="cnt"></span></h2>
+<div class="tabwrap"><table><thead><tr>
+<th data-k="d">Tanggal</th><th data-k="r">No receipt</th><th data-k="n">Nama</th><th data-k="c">Jenis</th><th class="n" data-k="v">Nilai</th>
+</tr></thead><tbody id="tb"></tbody></table></div>
+<p class="note">Jenis awal ditentukan dari nama (sekolah, dinas, bank, PLN, organisasi, perusahaan swasta, atau nama orang). Jika keliru, ubah lewat kolom Jenis (berlaku untuk semua transaksi dengan nama yang sama, selama halaman terbuka). Nama yang tidak cocok dengan pola apa pun dianggap Pribadi.</p>
+</section>
+</main>
+
+<script>
+var CATS=["Sekolah","Pemerintah","Perbankan","BUMN/Utilitas","Organisasi","Pribadi","Perusahaan/Swasta"];
+var BULAN=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+var RAW=[
+["A9.3.20121130.91","BENDAHARA KOMITE SMA NEGERI 1 BANJAR",1177000,0],
+["A9.1.20121202.140","HERU FAJARWANTO SH",1198000,5],
+["A9.2.20121206.46","BPM PPT KOTA BANJAR",791900,1],
+["A9.2.20121207.75","BSMI CABANG KOTA TASIKMALAYA",1062400,4],
+["A9.3.20121130.111","JOHAN SEBASTIAN GOUW",3499000,5],
+["A9.2.20121217.10","DINAS BINA MARGA",2299000,1],
+["a9.3.20121217.43","PD. BPR ARTHA GALUNGGUNG",2298000,2],
+["A9.2.20121224.113","SMP NEGERI 5 BANJAR",1198000,0],
+["A9.2.20121226.72","R DEWA NURUL HIKUMAH",1199470,5],
+["A9.2.20121226.72","BANK BJB TASIKMALAYA",1199470,2],
+["A9.1.20121228.2","PT PLN (PERSERO) AREA TASIKMALAYA",282500,3],
+["A9.3.20121228.28","PT PLN (PERSERO) AREA TASIKMALAYA",147900,3],
+["A9.3.20130109.64","BANK BJB CABANG TASIKMALAYA",1198000,2],
+["A9.2.20130114.1","PT. BRI",97500,2],
+["A9.4.20130117.6","PT PLN TASIKMALAYA (081320621175)",799000,3],
+["A9.3.20130121.30","SD AL-MUTTAQIN \"FULL DAY SCHOOL\" TASIKMALAYA",379800,0],
+["a9.2.20130123.45","GAPOKTAN SARIMUKTI (0852 2686 456)",375000,4],
+["A9.4.20130122.5","WINDA",147500,5],
+["A9.4.20130112.20","SMPIT-TQ \"IHYA AS SUNNAH\"",3998000,0],
+["A9.2.20130128.10","BPK SUYITNO",474000,5],
+["A9.3.20130210.141","ADANG RUCHIMAT / BANK BTPN SINGAPARNA",375000,2],
+["A9.3.20130210.141","ADANG RUCHIMAT / BANK BTPN SINGAPARNA",375000,2],
+["A9.2.20130211.41","SLB NEGERI CIAMIS",999600,0],
+["A9.4.20130216.6","DINAS PERTANIAN & KETAHANAN PANGAN KOTA BANJAR",1086000,1]
+];
+// Parse tanggal dari kode: 8 digit (yyyymmdd) atau 6 digit (yymmdd)
+function parseDate(r){
+  var m=r.match(/(?:^|\.)(20\d{6})(?:\.|$)/);
+  var s=m?m[1]:null;
+  if(!s){m=r.match(/(?:^|\.)(\d{6})(?:\.|$)/);if(m)s="20"+m[1];}
+  if(!s)return null;
+  return {y:+s.slice(0,4),m:+s.slice(4,6),d:+s.slice(6,8),k:s};
+}
+var LIM=200,OV={};
+function classify(n){var u=' '+n.toUpperCase()+' ';
+if(/\b(BANK|BPR|BRI|BNI|BCA|BJB|BTPN|MANDIRI|PEGADAIAN|ASURANSI|LEASING|FINANCE|ADIRA)\b/.test(u))return 'Perbankan';
+if(/\b(PLN|PDAM|TELKOM|PERTAMINA|BULOG)\b/.test(u))return 'BUMN/Utilitas';
+if(/\b(BSMI|GAPOKTAN|KOPERASI|KELOMPOK|PKK|MASJID|DKM|YAYASAN|KARANG TARUNA|PMI|LSM|ASOSIASI|PERSATUAN|IKATAN|KOMUNITAS|FORUM|MAJELIS|GEREJA|HIMPUNAN|PAGUYUBAN|PARTAI)\b/.test(u))return 'Organisasi';
+if(/\b(SD|SDN|SDIT|SMP|SMPN|SMPIT|SMA|SMAN|SMK|SMKN|SLB|MTS|MTSN|MAN|TK|PAUD|SEKOLAH|MADRASAH|PESANTREN|PONDOK|UNIVERSITAS|STKIP|POLITEKNIK|KOMITE)\b/.test(u))return 'Sekolah';
+if(/\b(DINAS|BPM|BADAN|KANTOR|KECAMATAN|KELURAHAN|DESA|PEMERINTAH|PEMKOT|PEMKAB|SEKRETARIAT|DPRD|POLRES|KODIM|KEJAKSAAN|PENGADILAN|BAPPEDA|INSPEKTORAT|UPTD|PUSKESMAS|RSUD|SATPOL|BKD|BPKAD|BPBD)\b/.test(u))return 'Pemerintah';
+if(/(^|[\s(])(PT|CV|UD|TOKO|TB|FIRMA)\b/.test(u))return 'Perusahaan/Swasta';
+return 'Pribadi';}
+function mk(x,i){var p=parseDate(x[0])||{y:0,m:0,d:0,k:'0'};return {i:i,r:x[0],n:x[1],v:x[2],c:OV[x[1]]||(x[3]!=null?CATS[x[3]]:classify(x[4]||x[1])),y:p.y,m:p.m,d:p.d,k:p.k};}
+function dedupe(rows){var m={},o=[];rows.forEach(function(x){var k=String(x[0]).trim().toUpperCase(),e=m[k];if(!e){e=m[k]=[x[0],x[1],x[2],x[3],x[1]];e.names=[x[1]];o.push(e)}else{e[2]+=x[2];if(e.names.indexOf(x[1])<0){e.names.push(x[1]);e[1]=e.names.join(' / ')}}});return o}
+var MERGED=0;
+MERGED=RAW.length-dedupe(RAW).length;
+var D=dedupe(RAW).map(mk);
+var F={y:"",m:"",d:"",c:"",q:""},S={k:"d",dir:1};
+var $=function(id){return document.getElementById(id)};
+var rp=function(n){return "Rp "+Math.round(n).toLocaleString("id-ID")};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
+var isP=function(r){return r.c==="Pribadi"};
+
+function opts(el,items,all){el.innerHTML='<option value="">'+all+'</option>'+items.map(function(a){return '<option value="'+esc(a[0])+'">'+esc(a[1])+'</option>'}).join("")}
+function uniq(a){return a.filter(function(x,i){return a.indexOf(x)===i}).sort(function(a,b){return a-b})}
+function initFilters(){
+  opts($("fy"),uniq(D.map(function(r){return r.y})).map(function(y){return [y,y]}),"Semua tahun");
+  opts($("fm"),BULAN.map(function(b,i){return [i+1,b]}),"Semua bulan");
+  opts($("fd"),uniq(D.map(function(r){return r.d})).map(function(d){return [d,d]}),"Semua tanggal");
+  opts($("fc"),[["__ins","Semua instansi"],["Pribadi","Pribadi"]].concat(CATS.filter(function(c){return c!=="Pribadi"}).map(function(c){return [c,c]})),"Semua jenis");
+}
+function filtered(){
+  var q=F.q.toLowerCase();
+  return D.filter(function(r){
+    if(F.y&&r.y!=F.y)return false;
+    if(F.m&&r.m!=F.m)return false;
+    if(F.d&&r.d!=F.d)return false;
+    if(F.c==="__ins"&&isP(r))return false;
+    if(F.c&&F.c!=="__ins"&&r.c!==F.c)return false;
+    if(q&&r.n.toLowerCase().indexOf(q)<0)return false;
+    return true;
+  });
+}
+function bars(items,max,cls,click){
+  if(!items.length)return '<div class="empty">Tidak ada data untuk filter ini.</div>';
+  return items.map(function(a){
+    var tag=click?'button':'div';
+    return '<'+tag+' class="row"'+(click?' data-n="'+esc(a[0])+'" title="Saring nama ini"':'')+'><span class="nm" title="'+esc(a[0])+'">'+esc(a[0])+'</span><span class="bar"><i class="'+(a[2]||cls)+'" style="width:'+(max?a[1]/max*100:0)+'%"></i></span><span class="v">'+rp(a[1])+'</span></'+tag+'>';
+  }).join("");
+}
+function sum(a){return a.reduce(function(s,r){return s+r.v},0)}
+function group(rows,key){var o={};rows.forEach(function(r){var k=key(r);o[k]=(o[k]||0)+r.v});return Object.keys(o).map(function(k){return [k,o[k]]}).sort(function(a,b){return b[1]-a[1]})}
+
+function render(){
+  var R=filtered(),tot=sum(R);
+  var byName=group(R,function(r){return r.n});
+  $("kpis").innerHTML=
+    '<div class="kpi"><small>Total belanja</small><b>'+rp(tot)+'</b></div>'+
+    '<div class="kpi"><small>Jumlah transaksi</small><b>'+R.length+'</b></div>'+
+    '<div class="kpi"><small>Rata-rata per transaksi</small><b>'+rp(R.length?tot/R.length:0)+'</b></div>'+
+    '<div class="kpi"><small>Belanja terbanyak</small><b>'+(byName[0]?esc(byName[0][0].slice(0,28)):"-")+'</b><small>'+(byName[0]?rp(byName[0][1]):"")+'</small></div>';
+
+  var top=byName.slice(0,8);
+  $("top").innerHTML=bars(top.map(function(a){return [a[0],a[1]]}),top[0]?top[0][1]:0,"",true);
+
+  var pv=sum(R.filter(isP)),iv=tot-pv,pp=tot?pv/tot*100:0;
+  $("split").innerHTML=
+    '<div class="split"><div style="background:var(--ins);width:'+(100-pp)+'%">'+(100-pp>12?'Instansi '+(100-pp).toFixed(0)+'%':'')+'</div><div style="background:var(--pri);width:'+pp+'%">'+(pp>12?'Pribadi '+pp.toFixed(0)+'%':'')+'</div></div>'+
+    '<div class="legend"><span><span class="dot" style="background:var(--ins)"></span>Instansi '+rp(iv)+'</span><span><span class="dot" style="background:var(--pri)"></span>Pribadi (atas nama sendiri) '+rp(pv)+'</span></div>';
+  var cg=group(R,function(r){return r.c});
+  $("cats").innerHTML=bars(cg.map(function(a){return [a[0],a[1],a[0]==="Pribadi"?"p":""]}),cg[0]?cg[0][1]:0,"",false);
+
+  var mo={};R.forEach(function(r){var k=r.k.slice(0,6);mo[k]=(mo[k]||0)+r.v});
+  var ml=Object.keys(mo).sort().map(function(k){return [BULAN[+k.slice(4)-1]+" "+k.slice(0,4),mo[k]]});
+  $("mon").innerHTML=bars(ml,Math.max.apply(null,ml.map(function(a){return a[1]}).concat([0])),"",false);
+
+  var rows=R.slice().sort(function(a,b){
+    var x=S.k==="d"?a.k:a[S.k],y=S.k==="d"?b.k:b[S.k];
+    return (x>y?1:x<y?-1:0)*S.dir;
+  });
+  $("cnt").textContent="(menampilkan "+Math.min(LIM,rows.length)+" dari "+rows.length+" transaksi"+(rows.length>LIM?"; saring untuk melihat lainnya":"")+")";
+  $("tb").innerHTML=rows.length?rows.slice(0,LIM).map(function(r){
+    return '<tr><td>'+r.d+' '+BULAN[r.m-1].slice(0,3)+' '+r.y+'</td><td>'+esc(r.r)+'</td><td>'+esc(r.n)+'</td><td><select data-i="'+r.i+'" aria-label="Jenis untuk '+esc(r.n)+'">'+CATS.map(function(c){return '<option'+(c===r.c?' selected':'')+'>'+c+'</option>'}).join("")+'</select></td><td class="n">'+rp(r.v)+'</td></tr>';
+  }).join(""):'<tr><td colspan="5" class="empty">Tidak ada transaksi untuk filter ini.</td></tr>';
+}
+
+initFilters();
+[["fy","y"],["fm","m"],["fd","d"],["fc","c"]].forEach(function(p){$(p[0]).addEventListener("change",function(e){F[p[1]]=e.target.value;render()})});
+$("fq").addEventListener("input",function(e){F.q=e.target.value;render()});
+$("rs").addEventListener("click",function(){F={y:"",m:"",d:"",c:"",q:""};["fy","fm","fd","fc","fq"].forEach(function(id){$(id).value=""});render()});
+$("top").addEventListener("click",function(e){var b=e.target.closest("[data-n]");if(b){F.q=b.dataset.n;$("fq").value=F.q;render()}});
+$("tb").addEventListener("change",function(e){var i=e.target.dataset.i;if(i!=null){var nm=D[+i].n,cv=e.target.value;OV[nm]=cv;D.forEach(function(r){if(r.n===nm)r.c=cv});render()}});
+document.querySelectorAll("th[data-k]").forEach(function(th){th.addEventListener("click",function(){var k=th.dataset.k;S.dir=S.k===k?-S.dir:(k==="v"?-1:1);S.k=k;render()})});
+render();
+var COL={'Sekolah':'#0f766e','Pemerintah':'#2563eb','Perbankan':'#7c3aed','BUMN/Utilitas':'#ca8a04','Organisasi':'#db2777','Pribadi':'#c2410c','Perusahaan/Swasta':'#64748b'},DM='v';
+function donut(R){var by={};R.forEach(function(r){by[r.c]=(by[r.c]||0)+(DM==='v'?r.v:1)});
+var ks=Object.keys(by).sort(function(a,b){return by[b]-by[a]}),T=ks.reduce(function(s,k){return s+by[k]},0);
+if(!T){$('donut').innerHTML='<div class="empty">Tidak ada data untuk filter ini.</div>';return}
+var C=2*Math.PI*70,off=0,arcs=ks.map(function(k){var l=by[k]/T*C,s='<circle cx="100" cy="100" r="70" fill="none" stroke="'+(COL[k]||'#888')+'" stroke-width="34" stroke-dasharray="'+l+' '+(C-l)+'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 100 100)"><title>'+esc(k)+'</title></circle>';off+=l;return s}).join('');
+var tot=DM==='v'?rp(T):T+' transaksi';
+var leg=ks.map(function(k){var n=R.filter(function(r){return r.c===k}).length;return '<div class="lg"><span class="dot" style="background:'+(COL[k]||'#888')+'"></span><span class="nm">'+esc(k)+'</span><span class="v">'+(by[k]/T*100).toFixed(1)+'% - '+(DM==='v'?rp(by[k])+' ('+n+')':n+' transaksi')+'</span></div>'}).join('');
+$('donut').innerHTML='<div class="dn"><svg viewBox="0 0 200 200" role="img" aria-label="Diagram pembagian per jenis"><circle cx="100" cy="100" r="70" fill="none" stroke="var(--soft)" stroke-width="34"/>'+arcs+'<text x="100" y="98" text-anchor="middle" font-size="11" fill="var(--mut)">Total</text><text x="100" y="116" text-anchor="middle" font-size="'+(tot.length>14?9:12)+'" font-weight="800" fill="var(--ink)">'+esc(tot)+'</text></svg><div class="lgs">'+leg+'</div></div>'}
+var _r=render;render=function(){_r();donut(filtered())};
+$('dm').addEventListener('change',function(e){DM=e.target.value;donut(filtered())});
+donut(filtered());
+function refreshFilters(){initFilters();$('fy').value=F.y;$('fm').value=F.m;$('fd').value=F.d;$('fc').value=F.c}
+function sheetVals(res){var p=res&&res.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){p=null}}if(!p&&res&&res.content&&res.content[0]&&res.content[0].text){try{p=JSON.parse(res.content[0].text)}catch(e){}}return p&&p.values||null}
+function applyRows(vals){var rows=[],skip=0;vals.forEach(function(r){if(!r||!r[1])return;var v=parseFloat(String(r[3]==null?'':r[3]).replace(/[^0-9.-]/g,''));if(!isFinite(v)||!parseDate(String(r[1]))){skip++;return}rows.push([String(r[1]).trim(),String(r[2]||'').trim(),v])});if(!rows.length)return -1;var dd=dedupe(rows);MERGED=rows.length-dd.length;D=dd.map(mk);refreshFilters();render();return skip}
+var SHEET_ID='1ED1tLZB54VT3zpW6USm4YvwkhWLP8C_KpC2HixWYsFM';
+(async function(){var mcp=null;try{if(typeof claude!=='undefined')mcp=await claude.use('mcp')}catch(e){}
+var st=$('sync');
+if(!mcp){st.textContent='Menampilkan salinan data (22 transaksi, 2 receipt ganda digabung). Sambungan langsung ke Google Sheets tidak tersedia di tampilan ini.';return}
+st.textContent='Menyambung ke Google Sheets...';
+mcp.watchTool('Google Sheets','get_values',{spreadsheetId:SHEET_ID,range:"'tarikan S2'!A2:D4000"},function(ev){
+if(ev.type==='data'){var v=sheetVals(ev.result),k=v?applyRows(v):-1;
+if(k<0){st.textContent='Sheet terbaca, tetapi tidak ada baris dengan kode tanggal dan nilai yang valid.';return}
+var t=ev.result.cache&&ev.result.cache.storedAt;
+st.textContent='Terhubung ke Google Sheets: '+D.length+' transaksi'+(k?' ('+k+' baris dilewati karena kode tanggal atau nilai tidak terbaca)':'')+(MERGED?', '+MERGED+' baris receipt ganda digabung':'')+'. Diperbarui '+new Date(t||Date.now()).toLocaleTimeString('id-ID')+', dicek ulang otomatis.';
+}else{var c=ev.error&&ev.error.code,m={needs_reauth:'Koneksi Google Sheets perlu dihubungkan ulang. Muat ulang halaman dan izinkan akses.',server_not_connected:'Google Sheets belum terhubung di akun Anda. Hubungkan lewat Pengaturan, Konektor, lalu muat ulang.',approval_required:'Izin akses Google Sheets belum diberikan.',not_granted:'Izin akses Google Sheets belum diberikan.'};
+st.textContent=(m[c]||'Gagal membaca sheet ('+(c||'tidak diketahui')+').')+' Data terakhir tetap ditampilkan.'}
+},{refetchInterval:30000});})();
+</script>
+</body>
+</html>
